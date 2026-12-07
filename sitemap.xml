@@ -1,2 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://tasmeeapp.github.io/</loc></url></urlset>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">
+<url><loc>https://tasmeeapp.github.io/</loc><lastmod>2026-12-07</lastmod>
+<video:video><video:thumbnail_loc>https://tasmeeapp.github.io/new66.jpg</video:thumbnail_loc><video:title>الجديد في تطبيق تسميع 6.6</video:title><video:description>ميزات تطبيق تسميع الجديدة لمراجعة حفظ القرآن: التفسير بدون إنترنت، المتشابهات، كشف التجويد، ٢٦ قارئاً، مراجعة الأخطاء، وتحدي التسميع مع الأصدقاء.</video:description><video:content_loc>https://tasmeeapp.github.io/new66.mp4</video:content_loc><video:duration>52</video:duration></video:video>
+<video:video><video:thumbnail_loc>https://tasmeeapp.github.io/poster.jpg</video:thumbnail_loc><video:title>شرح ميزات تطبيق تسميع</video:title><video:description>شرح تطبيق تسميع المجاني لمراجعة حفظ القرآن الكريم بالصوت.</video:description><video:content_loc>https://tasmeeapp.github.io/video.mp4</video:content_loc></video:video>
+</url></urlset>

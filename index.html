@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>تسميع — سمّع حفظك من القرآن بصوتك | تطبيق مجاني لأندرويد</title>
-<meta name="description" content="تطبيق «تسميع» مجاني لمراجعة حفظ القرآن الكريم: اقرأ من حفظك ويكشف لك أخطاء اللفظ والتشكيل كلمة بكلمة، حتى بدون إنترنت. حمّله الآن لأجهزة أندرويد.">
+<meta name="description" content="تطبيق «تسميع» مجاني لمراجعة حفظ القرآن الكريم بصوتك: يكشف أخطاء اللفظ والتشكيل والتجويد كلمة بكلمة، مع ٢٦ قارئاً منهم أئمة الحرمين، والتفسير والمتشابهات وتحديات الأصدقاء، حتى بدون إنترنت. الإصدار 6.6 لأندرويد.">
 <meta name="keywords" content="تسميع القرآن, تطبيق تسميع, مراجعة الحفظ, تحفيظ القرآن, تطبيق قرآن أندرويد, تصحيح التلاوة">
 <meta name="theme-color" content="#0b4e37">
 <meta property="og:type" content="website">
@@ -20,7 +20,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"تسميع","operatingSystem":"Android","applicationCategory":"EducationalApplication","inLanguage":"ar","offers":{"@type":"Offer","price":"0","priceCurrency":"SAR"},"author":{"@type":"Person","name":"أسامة الحسين"},"description":"تطبيق مجاني لمراجعة حفظ القرآن الكريم بالصوت، يكشف أخطاء اللفظ والتشكيل كلمة بكلمة."}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"تسميع","operatingSystem":"Android","applicationCategory":"EducationalApplication","inLanguage":"ar","offers":{"@type":"Offer","price":"0","priceCurrency":"SAR"},"author":{"@type":"Person","name":"أسامة الحسين"},"softwareVersion":"6.6","downloadUrl":"https://github.com/tasmeeapp/tasmeeapp.github.io/releases/latest/download/Tasmee.apk","description":"تطبيق مجاني لمراجعة حفظ القرآن الكريم بالصوت، يكشف أخطاء اللفظ والتشكيل والتجويد كلمة بكلمة، مع ٢٦ قارئاً والتفسير بدون إنترنت وتحديات مع الأصدقاء."}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"VideoObject","name":"الجديد في تطبيق تسميع 6.6","description":"ميزات تطبيق «تسميع» الجديدة لمراجعة حفظ القرآن: التفسير بدون إنترنت، المتشابهات، كشف التجويد، ٢٦ قارئاً منهم أئمة الحرمين، الاستماع المتواصل، مراجعة الأخطاء، وتحدي التسميع مع الأصدقاء.","thumbnailUrl":"https://tasmeeapp.github.io/new66.jpg","uploadDate":"2026-12-07T18:30:00+03:00","duration":"PT52S","contentUrl":"https://tasmeeapp.github.io/new66.mp4","embedUrl":"https://tasmeeapp.github.io/#new","inLanguage":"ar"}
 </script>
 <style>
 :root{--bg:#06261b;--bg2:#0b3a29;--card:#0f4532;--line:rgba(255,255,255,.09);--g:#3fb489;--gold:#f2b544;--ink:#f4f1e8;--mute:#a9c3b7;--r:22px}
@@ -75,6 +78,8 @@ section{padding:56px 0}
 .sh h2{font-size:clamp(28px,4.4vw,42px);margin:0 0 8px;font-weight:800}
 .sh p{margin:0;color:var(--mute);font-size:18px}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.newwrap{display:grid;grid-template-columns:320px 1fr;gap:28px;align-items:start}.newwrap .phone{margin:0 auto}.grid.g2{grid-template-columns:repeat(2,1fr)}
+@media(max-width:880px){.newwrap{grid-template-columns:1fr}}
 @media(max-width:880px){.grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:560px){.grid{grid-template-columns:1fr}}
 .f{background:linear-gradient(170deg,rgba(255,255,255,.06),rgba(255,255,255,.02));border:1px solid var(--line);border-radius:var(--r);padding:22px}
@@ -117,7 +122,7 @@ footer a{color:var(--mute)}
 <nav><div class="wrap">
   <a class="brand" href="#"><img src="logo.png" alt="">تسميع</a>
   <div class="links">
-    <a class="hide-m" href="#features">الميزات</a>
+    <a class="hide-m" href="#new">الجديد في 6.6</a><a class="hide-m" href="#features">الميزات</a>
     <a class="hide-m" href="#install">طريقة التثبيت</a>
     <a class="hide-m" href="#faq">أسئلة</a>
     <a class="btn gold sm" href="#download">تحميل</a>
@@ -138,7 +143,7 @@ footer a{color:var(--mute)}
           <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M21.9 4.3 18.7 19.4c-.2 1-.9 1.3-1.7.8l-4.8-3.5-2.3 2.2c-.3.3-.5.5-1 .5l.3-4.9 8.9-8c.4-.3-.1-.5-.6-.2L6.5 13.2l-4.7-1.5c-1-.3-1-1 .2-1.5L20.4 3c.9-.3 1.6.2 1.5 1.3z"/></svg>
           قناة التلغرام</a>
       </div>
-      <div class="meta">الإصدار <b>6.4</b> · الحجم <b>٨٤ ميغا</b> تقريباً · يحتاج أندرويد ٨ فأحدث</div>
+      <div class="meta">الإصدار <b>6.6</b> · الحجم <b>٨٤ ميغا</b> تقريباً · يحتاج أندرويد ٨ فأحدث</div>
       <div class="ayah" aria-label="مثال على التصحيح">
         <small>مثال: الأخضر صحيح، الأحمر خطأ في اللفظ، والزهري خطأ في التشكيل</small>
         <span class="w ok">ٱلْحَمْدُ</span> <span class="w ok">لِلَّهِ</span> <span class="w ok">ٱلَّذِىٓ</span> <span class="w er">أَنزَلَ</span> <span class="w ok">عَلَىٰ</span> <span class="w ts">عَبْدِهِ</span> <span class="w">ٱلْكِتَـٰبَ</span>
@@ -151,6 +156,15 @@ footer a{color:var(--mute)}
       <p class="meta" style="text-align:center">فيديو شرح ميزات التطبيق</p>
     </div>
   </header>
+
+  <section id="new">
+    <div class="sh"><h2>الجديد في الإصدار 6.6</h2><p>أكثر من ١٢ ميزة جديدة منذ الإصدار 6.2</p></div>
+    <div class="newwrap">
+      <div><div class="phone"><video src="new66.mp4" poster="new66.jpg" preload="metadata" playsinline controls muted title="الجديد في تطبيق تسميع 6.6"></video></div>
+      <p class="meta" style="text-align:center">فيديو الجديد في «تسميع» 6.6</p></div>
+      <div class="grid g2"><div class="f"><div class="ic" style="font-size:24px">📖</div><h3>التفسير بدون إنترنت</h3><p>٤ تفاسير: الميسّر والسعدي والبغوي وابن كثير، مع التنقل بين الآيات بالسحب.</p></div><div class="f"><div class="ic" style="font-size:24px">🔀</div><h3>المتشابهات</h3><p>تصفّح الآيات المتشابهة والفرق بينها ملوّن، واختبر نفسك بثلاثة مستويات.</p></div><div class="f"><div class="ic" style="font-size:24px">🎨</div><h3>كشف التجويد وألوانه</h3><p>ينبّهك إذا قصّرت المدّ أو تركت الغنّة والإخفاء، وألوان الأحكام على الحروف في المصحف.</p></div><div class="f"><div class="ic" style="font-size:24px">📊</div><h3>نسبة الحفظ والتجويد</h3><p>نتيجتان بعد كل جلسة، واستمع لتلاوتك وقارنها بتلاوة الشيخ.</p></div><div class="f"><div class="ic" style="font-size:24px">🎙️</div><h3>٢٦ قارئاً بدون إنترنت</h3><p>منهم أئمة الحرمين: السديس والشريم والمعيقلي والحذيفي، ونزّل التلاوة للاستماع بلا إنترنت.</p></div><div class="f"><div class="ic" style="font-size:24px">🎧</div><h3>استماع متواصل</h3><p>اقلب الصفحة والقارئ يكمل، واضغط مطوّلاً على آية لتستمع منها أو تسمّع منها.</p></div><div class="f"><div class="ic" style="font-size:24px">🧭</div><h3>ابدأ من أي مكان</h3><p>اقرأ من أي سورة وينقلك التطبيق إليها، والصفحات تتصل بلا توقف.</p></div><div class="f"><div class="ic" style="font-size:24px">📱</div><h3>شاشة كاملة ودرجة مباشرة</h3><p>اضغط على الصفحة ليكبر المصحف، ودرجتك وأخطاؤك لكل صفحة أمامك.</p></div><div class="f"><div class="ic" style="font-size:24px">🎯</div><h3>مراجعة أخطائي</h3><p>يختبرك في كلماتك الحمراء فقط، ويبدأ بك قبل الخطأ بقليل والنص مخفي.</p></div><div class="f"><div class="ic" style="font-size:24px">⚔️</div><h3>تحديات جديدة</h3><p>تحدَّ أصدقاءك في المتشابهات والتجويد، وتحدي التسميع بصوتك على نفس الآيات.</p></div><div class="f"><div class="ic" style="font-size:24px">🧠</div><h3>يتعلّم من صوتك</h3><p>إذا صحّحت خطأً سمعه التطبيق خطأً، يتذكّر صوتك ولا يكرّره.</p></div><div class="f"><div class="ic" style="font-size:24px">📤</div><h3>شارك الأجر</h3><p>زر مشاركة التطبيق، وشرح مبسّط لكل الميزات عند أول دخول.</p></div></div>
+    </div>
+  </section>
 
   <section id="features">
     <div class="sh"><h2>كل ما تحتاجه لمراجعة حفظك</h2><p>مصمّم ليكون رفيقك اليومي مع القرآن</p></div>

@@ -1321,10 +1321,7 @@ function tapWord(i){
   if(w.tj){liveErrSheet(i);return}
   if((D.settings.tjColor||D.settings.tjOn)&&w.st!=='h'&&tjSheet(i))return;
   // الكلمات المخفية لا تظهر بالضغط عليها (للتلميح استخدم زر «تلميح»)
-  if(S.mode==='hide'&&w.st==='h'){
-    if(D.wordErr[wkey(S.ayahs[w.ai],w.wi)]){pastSheet(i);return}
-    toast('كلمة مخفية: اضغط «تلميح» لإظهار الكلمة التالية، أو اضغط مطوّلاً على الآية للتفسير');return;
-  }
+  if(S.mode==='hide'&&w.st==='h')return;
   if(w.p||D.wordErr[wkey(S.ayahs[w.ai],w.wi)])pastSheet(i);
 }
 // إخفاء الصفحة كلها من جديد (والميكروفون متوقف): ما قرأته محفوظ في الجلسة، والصفحة تعود فارغة
@@ -1599,7 +1596,7 @@ async function openPage(n,o={}){if(o.manual)App.pgAt=Date.now();
 }
 async function pageDone(){
   if(!S||S.advancing)return;S.advancing=true;
-  const n=S.spec.n;if(n>=604){finishReview();return}
+  const n=S.spec.n;if(n>=604){finishReview();setTimeout(()=>Khatm.ask(),1500);return}
   await openPage(n+1);
 }
 async function openSurahPage(s){
@@ -1959,49 +1956,87 @@ const Circ={
 };
 /* ==================== خطة الحفظ والورد اليومي ==================== */
 const Plan={
-  get p(){return D.plan||null},
+  // خطتان منفصلتان: ورد الحفظ (h) وورد المراجعة (r)، ولكل واحد إنجازه اليومي
+  get p(){const P=D.plan;if(!P)return null;
+    if(!P.h){const old=P;D.plan={on:true,ron:old.ron,rt:old.rt,mem:old.mem||[],
+      h:{on:old.type!=='rev',np:old.np||1,dir:old.dir||1,perDay:old.perDay||1,last:old.last},
+      r:{on:old.type==='rev',cur:((old.mem||[])[0]||[1])[0],perDay:Math.max(1,Math.ceil(this.memList.call({p:old}).length/Math.max(1,old.revDays||14))),laps:0}}}
+    return D.plan},
   lbl(p){const h=p%1?'نصف ':'';return `${h}صفحة ${ar(Math.floor(p))}`},
-  today(){const P=this.p;if(!P||!P.on)return null;const T={newP:[],rev:[],link:[]};
-    if(P.type==='hifz'&&P.perDay>0){const st=P.np;if((P.dir>0&&st<=604)||(P.dir<0&&st>=1)){const n=Math.max(1,Math.ceil(P.perDay));for(let k=0;k<n;k++){const pg=Math.floor(st)+k*P.dir;if(pg>=1&&pg<=604)T.newP.push(pg)}}
-      const lp=Math.floor(P.np)-P.dir;for(let k=0;k<3;k++){const pg=lp-k*P.dir;if(pg>=1&&pg<=604&&this.isMem(pg))T.link.push(pg)}}
-    const M=this.memList();if(M.length){const per=Math.max(1,Math.ceil(M.length/Math.max(1,P.revDays)));const st=(P.rp||0)%M.length;for(let k=0;T.rev.length<per&&k<M.length;k++){const pg=M[(st+k)%M.length];if(!T.link.includes(pg)&&!T.newP.includes(pg))T.rev.push(pg)}T.rev.sort((a,b)=>a-b)}
-    T.done=P.last===today();return T},
+  today(){const P=this.p;if(!P||!P.on)return null;const H=P.h||{},R=P.r||{},T={newP:[],rev:[],link:[]};
+    if(H.on&&H.perDay>0){const st=H.np;if((H.dir>0&&st<=604)||(H.dir<0&&st>=1)){const n=Math.max(1,Math.ceil(H.perDay));for(let k=0;k<n;k++){const pg=Math.floor(st)+k*H.dir;if(pg>=1&&pg<=604)T.newP.push(pg)}}
+      const lp=Math.floor(H.np)-H.dir;for(let k=0;k<3;k++){const pg=lp-k*H.dir;if(pg>=1&&pg<=604&&this.isMem(pg))T.link.push(pg)}}
+    if(R.on&&R.perDay>0){const c=Math.min(604,Math.max(1,R.cur||1));for(let pg=c;pg<c+R.perDay&&pg<=604;pg++)T.rev.push(pg)}
+    T.hOn=!!(H.on&&T.newP.length);T.rOn=!!(R.on&&T.rev.length);T.hDone=H.last===today();T.rDone=R.last===today();
+    T.done=(!T.hOn||T.hDone)&&(!T.rOn||T.rDone)&&(T.hOn||T.rOn);return T},
   isMem(pg){const P=this.p;return (P.mem||[]).some(([a,b])=>pg>=a&&pg<=b)},
   memList(){const P=this.p,S0=new Set();(P.mem||[]).forEach(([a,b])=>{for(let x=Math.max(1,a);x<=Math.min(604,b);x++)S0.add(x)});return [...S0].sort((a,b)=>a-b)},
   rng(L){if(!L.length)return '';const a=Math.min(...L),b=Math.max(...L);return a===b?`صفحة ${ar(a)}`:`الصفحات ${ar(a)}–${ar(b)}`},
-  done(){const P=this.p,T=this.today();if(!T||T.done)return;
-    if(P.type==='hifz'&&T.newP.length){const a=Math.floor(P.np),nx=P.np+P.perDay*P.dir,b=Math.floor(nx-(P.dir>0?0.001:-0.001));const lo=Math.min(a,b),hi=Math.max(a,b);if(P.perDay>=1||nx%1===0)P.mem.push([lo,hi]);P.np=nx;this.merge()}
-    P.rp=((P.rp||0)+T.rev.length);P.last=today();if(!D.days.includes(today()))D.days.push(today());Data.save();this.widget();toast('بارك الله فيك! أنجزت ورد اليوم 🌿');render()},
+  done(k){const P=this.p,T=this.today();if(!T)return;let khatm=false;
+    if(k==='h'){if(T.hDone||!T.hOn)return;const H=P.h;const a=Math.floor(H.np),nx=H.np+H.perDay*H.dir,b=Math.floor(nx-(H.dir>0?0.001:-0.001));const lo=Math.max(1,Math.min(a,b)),hi=Math.min(604,Math.max(a,b));if(H.perDay>=1||nx%1===0)P.mem.push([lo,hi]);H.np=nx;H.last=today();this.merge()}
+    else{if(T.rDone||!T.rOn)return;const R=P.r;R.cur=(R.cur||1)+R.perDay;R.last=today();if(R.cur>604){R.cur=1;R.laps=(R.laps||0)+1;khatm=true}}
+    if(!D.days.includes(today()))D.days.push(today());Data.save();this.widget();
+    if(khatm)Khatm.ask();else toast(k==='h'?'بارك الله فيك! أنجزت ورد الحفظ 🌿':'بارك الله فيك! أنجزت ورد المراجعة 🌿');render()},
   merge(){const P=this.p;const L=P.mem.map(x=>[Math.min(...x),Math.max(...x)]).sort((a,b)=>a[0]-b[0]),R=[];L.forEach(r=>{const l=R[R.length-1];if(l&&r[0]<=l[1]+1)l[1]=Math.max(l[1],r[1]);else R.push(r.slice())});P.mem=R},
-  eta(){const P=this.p;if(!P||P.type!=='hifz'||!P.perDay)return '';const left=P.dir>0?604-Math.floor(P.np)+1:Math.floor(P.np);let lm=0;for(let x=1;x<=604;x++)if((P.dir>0?x>=P.np:x<=P.np)&&this.isMem(x))lm++;const days=Math.ceil((left-lm)/P.perDay);
-    if(days<=0)return '';const d=new Date();d.setDate(d.getDate()+days);return `تختم الحفظ بإذن الله بعد ${ar(days)} يوماً (${d.toLocaleDateString('ar-EG',{month:'long',year:'numeric',calendar:'gregory'})})`},
+  eta(){const P=this.p;if(!P)return '';const out=[],H=P.h||{},R=P.r||{};
+    if(H.on&&H.perDay){const left=H.dir>0?604-Math.floor(H.np)+1:Math.floor(H.np);let lm=0;for(let x=1;x<=604;x++)if((H.dir>0?x>=H.np:x<=H.np)&&this.isMem(x))lm++;const days=Math.ceil((left-lm)/H.perDay);if(days>0){const d=new Date();d.setDate(d.getDate()+days);out.push(`تختم الحفظ بإذن الله بعد ${ar(days)} يوماً (${d.toLocaleDateString('ar-EG',{month:'long',year:'numeric',calendar:'gregory'})})`)}}
+    if(R.on&&R.perDay){const days=Math.ceil((604-(R.cur||1)+1)/R.perDay);out.push(`تختم المراجعة بعد ${ar(days)} يوماً`+(R.laps?` · ختمت ${ar(R.laps)} مرة`:''))}
+    return out.join(' · ')},
   widget(){try{if(!window.AndroidSpeech||!AndroidSpeech.widget)return;const T=this.today();let l1='أنشئ خطة حفظك من التطبيق',l2='';
     if(T){l1=[T.newP.length?'حفظ: '+this.rng(T.newP):'',T.rev.length?'مراجعة: '+this.rng(T.rev):''].filter(Boolean).join(' · ')||'لا ورد اليوم';l2=T.done?'✓ أنجزت ورد اليوم':'لم يكتمل بعد'}
     AndroidSpeech.widget(ar(streak()),l1,l2)}catch(e){}},
   remind(){const P=this.p||{};if(!window.AndroidSpeech||!AndroidSpeech.remind)return;const [h,m]=(P.rt||'20:00').split(':').map(Number);const T=this.today();
     const t=T?`ورد اليوم: ${[T.newP.length?'حفظ '+this.rng(T.newP):'',T.rev.length?'مراجعة '+this.rng(T.rev):''].filter(Boolean).join('، ')} 🌿`:'حان وقت وردك من القرآن 🌿';AndroidSpeech.remind(!!P.ron,h,m,t)},
   card(){const T=this.today();
-    if(!T)return `<div class="card stack" style="margin-top:14px"><b>📅 خطة حفظك</b><span class="mute small">حدّد هدفك، والتطبيق يقسّم لك ورداً يومياً للحفظ والمراجعة ويذكّرك به كل يوم</span><button class="btn p w" data-act="plan">أنشئ خطتي</button></div>`;
+    if(!T)return `<div class="card stack" style="margin-top:14px"><b>📅 وردك اليومي</b><span class="mute small">حدّد ورد الحفظ وورد المراجعة، كل واحد لحاله، والتطبيق يعطيك صفحات كل يوم ويذكّرك بها</span><button class="btn p w" data-act="plan">أنشئ خطتي</button></div>`;
     const row=(ic,t,L,act,lbl)=>L.length?`<div class="row" style="align-items:center"><div class="grow"><b>${ic} ${t}</b><div class="mute small">${this.rng(L)}</div></div><button class="btn" data-act="${act}" data-p="${L[0]}" data-l="${L.join(',')}">${lbl}</button></div>`:'';
+    const fin=(on,dn,k,t)=>!on?'':dn?`<div class="msg" style="text-align:center">✓ أنجزت ${t} اليوم</div>`:`<button class="btn p w" data-act="wirddone" data-k="${k}">✓ أنجزت ${t}</button>`;
     return `<div class="card stack" style="margin-top:14px;${T.done?'border:2px solid var(--g,#3fb489)':''}"><div class="row"><b class="grow">📅 ورد اليوم</b><button class="btn" data-act="plan" style="padding:4px 10px">تعديل</button></div>
-      ${row('🌱','حفظ جديد',T.newP,'hzstart','ابدأ الحفظ')}${row('🔗','ربط بما قبله',T.link,'pgopen','سمّع')}${row('🔁','مراجعة',T.rev,'pgopen','سمّع')}
-      ${T.done?'<div class="msg" style="text-align:center">✓ أنجزت ورد اليوم، بارك الله فيك</div>':'<button class="btn p w" data-act="wirddone">✓ أنجزت ورد اليوم</button>'}
+      ${row('🌱','ورد الحفظ',T.newP,'hzstart','ابدأ الحفظ')}${row('🔗','ربط بما قبله',T.link,'pgopen','سمّع')}${fin(T.hOn,T.hDone,'h','ورد الحفظ')}
+      ${T.rOn&&T.hOn?'<hr style="border:0;border-top:1px solid var(--line,#e3e9e5);margin:4px 0">':''}
+      ${row('🔁','ورد المراجعة',T.rev,'pgopen','سمّع')}${fin(T.rOn,T.rDone,'r','ورد المراجعة')}
       <span class="mute small">${esc(this.eta())}</span></div>`},
-  sheet(){const P=this.p||{type:'hifz',perDay:1,np:582,dir:1,mem:[],revDays:14,rt:'20:00',ron:true};
+  sheet(){const P=this.p||{h:{on:true,np:582,dir:1,perDay:1},r:{on:false,cur:1,perDay:10},mem:[],rt:'20:00',ron:true};const H=P.h,R=P.r;
     const sel=(id,opts,v)=>`<select id="${id}">${opts.map(([x,l])=>`<option value="${x}" ${String(x)===String(v)?'selected':''}>${l}</option>`).join('')}</select>`;
     const m=(P.mem||[])[0]||['',''];
-    openSheet(`<h3 style="margin-top:0">📅 خطة الحفظ</h3><div class="stack">
-      <label class="f">نوع الخطة${sel('plTy',[['hifz','حفظ جديد مع مراجعة'],['rev','مراجعة المحفوظ فقط']],P.type)}</label>
-      <div class="row"><label class="f grow">أبدأ الحفظ من صفحة<input id="plNp" type="number" min="1" max="604" value="${Math.floor(P.np)}"></label>
-      <label class="f grow">الاتجاه${sel('plDir',[[1,'إلى الأمام (البقرة ←)'],[-1,'إلى الخلف (من جزء عمّ)']],P.dir)}</label></div>
-      <label class="f">مقدار الحفظ يومياً${sel('plPer',[[0.5,'نصف صفحة'],[1,'صفحة'],[2,'صفحتان'],[3,'٣ صفحات']],P.perDay)}</label>
-      <div class="row"><label class="f grow">أحفظ من صفحة<input id="plM1" type="number" min="1" max="604" value="${m[0]}" placeholder="مثلاً ٥٨٢"></label><label class="f grow">إلى صفحة<input id="plM2" type="number" min="1" max="604" value="${m[1]}" placeholder="مثلاً ٦٠٤"></label></div>
-      <label class="f">أراجع كل محفوظي خلال${sel('plRev',[[7,'أسبوع'],[14,'أسبوعين'],[30,'شهر'],[60,'شهرين']],P.revDays)}</label>
+    openSheet(`<h3 style="margin-top:0">📅 وردي اليومي</h3><div class="stack">
+      <div class="card stack"><label class="sw"><b>🌱 ورد الحفظ</b><input type="checkbox" id="phOn" ${H.on?'checked':''}></label>
+      <div class="row"><label class="f grow">أبدأ الحفظ من صفحة<input id="plNp" type="number" min="1" max="604" value="${Math.floor(H.np||1)}"></label>
+      <label class="f grow">كم صفحة كل يوم<input id="plPer" type="number" min="0.5" max="60" step="0.5" value="${H.perDay||1}"></label></div>
+      <label class="f">الاتجاه${sel('plDir',[[1,'إلى الأمام (البقرة ←)'],[-1,'إلى الخلف (من جزء عمّ)']],H.dir||1)}</label>
+      <div class="row"><label class="f grow">حافظ مسبقاً من صفحة<input id="plM1" type="number" min="1" max="604" value="${m[0]}" placeholder="اختياري"></label><label class="f grow">إلى صفحة<input id="plM2" type="number" min="1" max="604" value="${m[1]}" placeholder="اختياري"></label></div></div>
+      <div class="card stack"><label class="sw"><b>🔁 ورد المراجعة</b><input type="checkbox" id="prOn" ${R.on?'checked':''}></label>
+      <div class="row"><label class="f grow">أبدأ المراجعة من صفحة<input id="prCur" type="number" min="1" max="604" value="${R.cur||1}"></label>
+      <label class="f grow">كم صفحة كل يوم<input id="prPer" type="number" min="1" max="604" value="${R.perDay||10}"></label></div>
+      <span class="mute small">كل يوم يعطيك الصفحات التالية لين تختم القرآن، وبعدها يبدأ من جديد</span></div>
       <label class="sw">تذكير يومي بالورد<input type="checkbox" id="plRon" ${P.ron!==false?'checked':''}></label>
       <label class="f">وقت التذكير<input id="plRt" type="time" value="${P.rt||'20:00'}"></label>
-      <button class="btn p w" data-act="plansave">حفظ الخطة</button>${D.plan?'<button class="btn d w" data-act="plandel">حذف الخطة</button>':''}</div>`)},
-  save(){const v=id=>($('#'+id)||{}).value,P=D.plan=Object.assign(D.plan||{rp:0,mem:[]},{on:true,type:v('plTy'),np:+v('plNp')||1,dir:+v('plDir')||1,perDay:+v('plPer')||1,revDays:+v('plRev')||14,ron:$('#plRon').checked,rt:v('plRt')||'20:00'});
-    const a=+v('plM1'),b=+v('plM2');P.mem=(a&&b)?[[Math.min(a,b),Math.max(a,b)]]:(P.mem||[]).slice(1);Data.save();closeSheet();this.remind();this.widget();toast('تم حفظ خطتك');render()}
+      <button class="btn p w" data-act="plansave">حفظ</button>${D.plan?'<button class="btn d w" data-act="plandel">حذف الخطة</button>':''}</div>`)},
+  save(){const v=id=>($('#'+id)||{}).value,P=D.plan=this.p||{mem:[],h:{},r:{}};P.on=true;P.ron=$('#plRon').checked;P.rt=v('plRt')||'20:00';
+    const hOn=$('#phOn').checked,rOn=$('#prOn').checked;if(!hOn&&!rOn){toast('فعّل ورد الحفظ أو ورد المراجعة');return}
+    const np=Math.min(604,Math.max(1,+v('plNp')||1)),cur=Math.min(604,Math.max(1,+v('prCur')||1));
+    P.h=Object.assign(P.h||{},{on:hOn,dir:+v('plDir')||1,perDay:Math.max(0.5,+v('plPer')||1)});if(Math.floor(P.h.np||0)!==np)P.h.np=np;
+    P.r=Object.assign(P.r||{},{on:rOn,perDay:Math.max(1,Math.round(+v('prPer')||10))});if((P.r.cur||0)!==cur)P.r.cur=cur;
+    const a=+v('plM1'),b=+v('plM2');P.mem=(a&&b)?[[Math.min(a,b),Math.max(a,b)],...(P.mem||[]).slice(1)]:(P.mem||[]);this.merge();
+    Data.save();closeSheet();this.remind();this.widget();toast('تم حفظ وردك');render()}
+};
+/* ==================== ختم القرآن ودعاؤه ==================== */
+const Khatm={
+  DUA:`اللَّهُمَّ ارْحَمْنِي بِالقُرْآنِ، وَاجْعَلْهُ لِي إِمَامًا وَنُورًا وَهُدًى وَرَحْمَةً.
+اللَّهُمَّ ذَكِّرْنِي مِنْهُ مَا نَسِيتُ، وَعَلِّمْنِي مِنْهُ مَا جَهِلْتُ، وَارْزُقْنِي تِلَاوَتَهُ آنَاءَ اللَّيْلِ وَأَطْرَافَ النَّهَارِ، وَاجْعَلْهُ لِي حُجَّةً يَا رَبَّ العَالَمِينَ.
+اللَّهُمَّ أَصْلِحْ لِي دِينِي الَّذِي هُوَ عِصْمَةُ أَمْرِي، وَأَصْلِحْ لِي دُنْيَايَ الَّتِي فِيهَا مَعَاشِي، وَأَصْلِحْ لِي آخِرَتِي الَّتِي فِيهَا مَعَادِي، وَاجْعَلِ الحَيَاةَ زِيَادَةً لِي فِي كُلِّ خَيْرٍ، وَاجْعَلِ المَوْتَ رَاحَةً لِي مِنْ كُلِّ شَرٍّ.
+اللَّهُمَّ اجْعَلْ خَيْرَ عُمُرِي آخِرَهُ، وَخَيْرَ عَمَلِي خَوَاتِمَهُ، وَخَيْرَ أَيَّامِي يَوْمَ أَلْقَاكَ فِيهِ.
+اللَّهُمَّ إِنِّي أَسْأَلُكَ عِيشَةً هَنِيَّةً، وَمِيتَةً سَوِيَّةً، وَمَرَدًّا غَيْرَ مُخْزٍ وَلَا فَاضِحٍ.
+اللَّهُمَّ إِنِّي أَسْأَلُكَ خَيْرَ المَسْأَلَةِ، وَخَيْرَ الدُّعَاءِ، وَخَيْرَ النَّجَاحِ، وَخَيْرَ العِلْمِ، وَخَيْرَ العَمَلِ، وَخَيْرَ الثَّوَابِ، وَخَيْرَ الحَيَاةِ، وَخَيْرَ المَمَاتِ، وَثَبِّتْنِي، وَثَقِّلْ مَوَازِينِي، وَحَقِّقْ إِيمَانِي، وَارْفَعْ دَرَجَتِي، وَتَقَبَّلْ صَلَاتِي، وَاغْفِرْ خَطِيئَاتِي، وَأَسْأَلُكَ العُلَا مِنَ الجَنَّةِ.
+اللَّهُمَّ إِنِّي أَسْأَلُكَ مُوجِبَاتِ رَحْمَتِكَ، وَعَزَائِمَ مَغْفِرَتِكَ، وَالسَّلَامَةَ مِنْ كُلِّ إِثْمٍ، وَالغَنِيمَةَ مِنْ كُلِّ بِرٍّ، وَالفَوْزَ بِالجَنَّةِ، وَالنَّجَاةَ مِنَ النَّارِ.
+اللَّهُمَّ أَحْسِنْ عَاقِبَتَنَا فِي الأُمُورِ كُلِّهَا، وَأَجِرْنَا مِنْ خِزْيِ الدُّنْيَا وَعَذَابِ الآخِرَةِ.
+اللَّهُمَّ اقْسِمْ لَنَا مِنْ خَشْيَتِكَ مَا تَحُولُ بِهِ بَيْنَنَا وَبَيْنَ مَعْصِيَتِكَ، وَمِنْ طَاعَتِكَ مَا تُبَلِّغُنَا بِهِ جَنَّتَكَ، وَمِنَ اليَقِينِ مَا تُهَوِّنُ بِهِ عَلَيْنَا مَصَائِبَ الدُّنْيَا، وَمَتِّعْنَا بِأَسْمَاعِنَا وَأَبْصَارِنَا وَقُوَّتِنَا مَا أَحْيَيْتَنَا، وَاجْعَلْهُ الوَارِثَ مِنَّا، وَاجْعَلْ ثَأْرَنَا عَلَى مَنْ ظَلَمَنَا، وَانْصُرْنَا عَلَى مَنْ عَادَانَا، وَلَا تَجْعَلْ مُصِيبَتَنَا فِي دِينِنَا، وَلَا تَجْعَلِ الدُّنْيَا أَكْبَرَ هَمِّنَا وَلَا مَبْلَغَ عِلْمِنَا، وَلَا تُسَلِّطْ عَلَيْنَا مَنْ لَا يَرْحَمُنَا.
+اللَّهُمَّ لَا تَدَعْ لَنَا ذَنْبًا إِلَّا غَفَرْتَهُ، وَلَا هَمًّا إِلَّا فَرَّجْتَهُ، وَلَا دَيْنًا إِلَّا قَضَيْتَهُ، وَلَا حَاجَةً مِنْ حَوَائِجِ الدُّنْيَا وَالآخِرَةِ إِلَّا قَضَيْتَهَا يَا أَرْحَمَ الرَّاحِمِينَ.
+رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً، وَفِي الآخِرَةِ حَسَنَةً، وَقِنَا عَذَابَ النَّارِ.
+وَصَلَّى اللهُ وَسَلَّمَ عَلَى نَبِيِّنَا مُحَمَّدٍ وَعَلَى آلِهِ وَصَحْبِهِ أَجْمَعِينَ.`,
+  ask(){openSheet(`<div style="text-align:center"><div style="font-size:54px">🎉</div><h3 style="margin:6px 0">مبروك! لقد ختمت القرآن</h3><p class="mute">تقبّل الله منك، وجعله حجّة لك.</p></div>
+    <p style="text-align:center;font-weight:700">هل تريد قراءة دعاء ختم القرآن؟</p><div class="row"><button class="btn p f1" data-act="khatmdua">نعم</button><button class="btn f1" data-act="closesheet">لا</button></div>`)},
+  dua(){openSheet(`<h3 style="margin-top:0;text-align:center">🤲 دعاء ختم القرآن</h3><div class="q" style="font-size:22px;line-height:2.1;white-space:pre-line;text-align:justify">${esc(this.DUA)}</div><button class="btn w" data-act="closesheet" style="margin-top:12px">آمين</button>`)}
 };
 /* ==================== وضع الحفظ الجديد ==================== */
 const Hz={
@@ -2106,8 +2141,21 @@ const TJ={
     if(/۾/.test(ph))out.push({r:'iqlab'});
     if(/ڇ/.test(ph))out.push({r:'qalqala'});
     if(/ن(?=[ءهعحغخ])/.test(ph)||(/ن$/.test(ph)&&next&&/^[ءهعحغخ]/.test(next)))out.push({r:'izhar'});
+    if(!out.some(x=>/^madd/.test(x.r))&&/(^|[^اۥۦ])(اا|ۥۥ|ۦۦ)(?![اۥۦ])/.test(ph))out.push({r:'madd2'});
+    const ra=this.ra(ph);if(ra)out.push({r:ra});
     return out;
   },
+  // الراء: تفخيم أو ترقيق (حسب حركتها أو ما قبلها إن كانت ساكنة)
+  ra(ph){const V=/[َُِ]/,I=/[خصضغطقظ]/;let res='';
+    for(let k=0;k<ph.length;k++){if(ph[k]!=='ر'||ph[k+1]==='ر')continue;const nx=ph[k+1]||'';let st=k;while(st>0&&ph[st-1]==='ر')st--;
+      if(nx==='َ'||nx==='ُ'){res=res||'raTafk';continue}
+      if(nx==='ِ'){res='raTarq';continue}
+      let j=st-1;const pv=ph[j]||'';
+      if(pv==='ِ'&&!I.test(ph.slice(k+1).replace(V,'')[0]||''))res='raTarq';
+      else if(pv==='ۦ'||pv==='ي')res='raTarq';
+      else if(pv&&!V.test(pv)&&!'اۥۦ'.includes(pv)&&ph[j-1]==='ِ')res='raTarq';
+      else res=res||'raTafk'}
+    return res},
   // مقارنة ما يجب بما سُمع: ترجع قائمة أخطاء التجويد (بعد أن تكون الحروف والحركات صحيحة)
   diff(ph,heard,waqf){
     const st=D.settings,on={madd:st.tjMadd!==false,ghunna:st.tjGhunna!==false,ikhfa:st.tjIkhfa!==false,qalqala:st.tjQalq===true},out=[],h=String(heard||'');ph=String(ph||'');
@@ -2127,10 +2175,12 @@ const TJ={
     ikhfa:'هنا إخفاء: النون تُخفى مع غنّة، وقرأتها نوناً ظاهرة',iqlab:'هنا إقلاب: النون تُقلب ميماً مخفاة مع غنّة',
     izhar:'هنا إظهار: النون تُنطق واضحة بلا غنّة، وقرأتها بإخفاء',qalqala:'هنا قلقلة، ولم تظهر في قراءتك'})[e.r]||''},
   NAME:{madd6:'مدّ لازم (٦ حركات)',madd4:'مدّ متصل (٤–٥ حركات)',maddM:'مدّ منفصل (٤–٥ حركات)',maddA:'مدّ عارض للسكون (٢ أو ٤ أو ٦)',
-    ghunna:'غنّة',ikhfa:'إخفاء',iqlab:'إقلاب',qalqala:'قلقلة',izhar:'إظهار حلقي'},
-  COL:{madd6:'#b3001b',madd4:'#e53935',maddM:'#f57c00',maddA:'#f9a825',ghunna:'#2e7d32',ikhfa:'#00897b',iqlab:'#1565c0',qalqala:'#6a1b9a',izhar:'#6d4c41'},
+    ghunna:'غنّة',ikhfa:'إخفاء',iqlab:'إقلاب',qalqala:'قلقلة',izhar:'إظهار حلقي',madd2:'مدّ طبيعي (حركتان)',raTafk:'راء مفخّمة',raTarq:'راء مرقّقة'},
+  COL:{madd6:'#b3001b',madd4:'#e53935',maddM:'#f57c00',maddA:'#f9a825',ghunna:'#2e7d32',ikhfa:'#00897b',iqlab:'#1565c0',qalqala:'#6a1b9a',izhar:'#6d4c41',madd2:'#c2410c',raTafk:'#1e3a8a',raTarq:'#0ea5e9'},
   INFO:[
-    ['المدّ الطبيعي','حرف مدّ (ا، و، ي) لا يأتي بعده همز ولا سكون، يُمدّ حركتين.'],
+    ['madd2','حرف مدّ (ا، و، ي) لا يأتي بعده همز ولا سكون، يُمدّ حركتين فقط بلا زيادة.'],
+    ['raTafk','الراء تُفخّم (تُنطق ممتلئة) إذا كانت مفتوحة أو مضمومة، أو ساكنة وقبلها فتح أو ضم (رَبِّ، يُرْزَقُونَ).'],
+    ['raTarq','الراء تُرقّق (تُنطق رقيقة) إذا كانت مكسورة، أو ساكنة وقبلها كسر أصلي وليس بعدها حرف استعلاء، أو ساكنة بعد ياء ساكنة (رِجَال، فِرْعَوْن، خَيْرْ).'],
     ['madd4','حرف مدّ بعده همزة في نفس الكلمة (جَاءَ، السَّمَاءِ). واجب، ويُمدّ ٤ أو ٥ حركات.'],
     ['maddM','حرف مدّ في آخر كلمة وبعده همزة في أول الكلمة التالية (بِمَا أُنزِلَ). جائز، ويُمدّ ٤ أو ٥ حركات في رواية حفص من طريق الشاطبية.'],
     ['maddA','حرف مدّ بعده حرف سكن للوقف (العَالَمِينْ). يجوز ٢ أو ٤ أو ٦ حركات.'],
@@ -2280,10 +2330,12 @@ async function tjColorize(){
 function phRead(p){p=String(p||'');if(/ڇ/.test(p))return '';
   return p.replace(/ۥ/g,'و').replace(/ۦ/g,'ي').replace(/ں/g,'ن').replace(/۾/g,'م').replace(/([اوي])\1+/g,'$1').replace(/([من])\1{2,}/g,'$1ّ').replace(/([^\u064B-\u0652\s])\1/g,'$1ّ')}
 function tjSheet(i){
-  const g=G(i);if(!g)return false;const ng=G(g.i1+1),rs=TJ.rules(g.ph,ng&&ng.ph,g.last),heard=S.why&&S.why[i];if(!rs.length&&!heard)return false;
+  const g=G(i);if(!g)return false;const ng=G(g.i1+1),rs=TJ.rules(g.ph,ng&&ng.ph,g.last),heard=S.why&&S.why[i];if(!rs.length&&!heard&&D.wordErr[wkey(S.ayahs[S.words[i].ai],S.words[i].wi)])return false;
   const ws=S.words.slice(g.i0,g.i1+1).map(w=>w.t).join(' ');
   openSheet(`<h3 style="margin-top:0" class="q">${esc(ws)}</h3><div class="stack">${rs.map(r=>`<div><b style="color:${TJ.COL[r.r]}">${TJ.NAME[r.r]}</b><div class="small">${(TJ.INFO.find(x=>x[0]===r.r)||['',''])[1]}</div></div>`).join('')}
     ${heard&&D.settings.tjOn?(()=>{const is=TJ.diff(g.ph,heard)||[];const hr=phRead(heard);return `<div class="card small stack">${is.length?is.map(e=>`<div style="color:#1d4ed8">• ${esc(TJ.msg(e))}</div>`).join(''):'<div style="color:var(--ok,#15803d)">✓ قراءتك لهذه الكلمة صحيحة، ولا ملاحظة تجويد عليها</div>'}${hr?`<div class="mute">سمع التطبيق تقريباً: <b class="q">${esc(hr)}</b></div>`:''}</div>`})()+`<button class="btn w" data-act="diagcopy" data-i="${i}">📋 نسخ البيانات لإرسالها للمطوّر</button>`:''}
+    ${rs.length?'':'<div class="mute small">لا يوجد حكم تجويد بارز في هذه الكلمة</div>'}
+    <button class="btn p w" data-act="tjlisten" data-a="${S.words[i].ai}">🔊 استمع للقارئ</button>
     <button class="btn w" data-act="closesheet">إغلاق</button></div>`);return true;
 }
 /* عدّ أحكام التجويد في الجلسة: كم حكماً مرّ بك، وكم أخطأت فيه */
@@ -2341,7 +2393,7 @@ const TF={
 };
 
 /* ==================== تنبيه التحديث ==================== */
-const APP_VER='6.8';
+const APP_VER='6.9';
 const Upd={
   REPO:'tasmeeapp/tasmeeapp.github.io',APK:'https://github.com/tasmeeapp/tasmeeapp.github.io/releases/latest/download/Tasmee.apk',
   cmp(a,b){a=String(a).replace(/^v/i,'').split('.').map(n=>parseInt(n)||0);b=String(b).replace(/^v/i,'').split('.').map(n=>parseInt(n)||0);for(let i=0;i<3;i++)if((a[i]||0)!==(b[i]||0))return (a[i]||0)-(b[i]||0);return 0},
@@ -3132,7 +3184,7 @@ const Feedback={
     catch(e){toast('تعذّر الإرسال، تأكد من الإنترنت');btn.disabled=false}
   }
 };
-const APPV='6.8';
+const APPV='6.9';
 
 /* ==================== التحديات بين الأصدقاء ==================== */
 const Chal={
@@ -3551,7 +3603,7 @@ document.addEventListener('click',e=>{
       if(window.AndroidSpeech&&AndroidSpeech.share)AndroidSpeech.share(t);else if(navigator.share)navigator.share({text:t}).catch(()=>{});else copyTxt(t)},
     tour(){closeSheet();Tour.start(true)},crl(){Circ.act('crl',b)},crnew(){Circ.act('crnew',b)},crjoin(){Circ.act('crjoin',b)},cropen(){Circ.act('cropen',b)},crback(){Circ.act('crback',b)},crshare(){Circ.act('crshare',b)},crkick(){Circ.act('crkick',b)},crdel(){Circ.act('crdel',b)},crleave(){Circ.act('crleave',b)},tkadd(){Circ.act('tkadd',b)},tkdel(){Circ.act('tkdel',b)},crtask(){Circ.act('crtask',b)},crfam(){Circ.act('crfam',b)},crlisten(){Circ.act('crlisten',b)},khnew(){Kh.act('khnew',b)},khjoin(){Kh.act('khjoin',b)},khshare(){Kh.act('khshare',b)},khdel(){Kh.act('khdel',b)},khj(){Kh.act('khj',b)},khdone(){Kh.act('khdone',b)},khfree(){Kh.act('khfree',b)},
 plan(){Plan.sheet()},plansave(){Plan.save()},plandel(){D.plan=null;Data.save();if(window.AndroidSpeech&&AndroidSpeech.remind)AndroidSpeech.remind(false,20,0,'');Plan.widget();closeSheet();render()},
-    wirddone(){Plan.done()},hzstart(){Hz.open(+b.dataset.p)},pgopen(){openPage(+b.dataset.p)},
+    wirddone(){Plan.done(b.dataset.k||'h')},khatmdua(){Khatm.dua()},tjlisten(){closeSheet();playAyah(+b.dataset.a)},hzstart(){Hz.open(+b.dataset.p)},pgopen(){openPage(+b.dataset.p)},
     hzst(){const H=App.hz;if(App.hzA){App.hzA.pause();App.hzA=null}H.st=+b.dataset.s;H.lv=0;render()},hzplay(){Hz.play()},hzlv(){App.hz.lv=Math.max(0,Math.min(3,App.hz.lv+ +b.dataset.d));render()},
     hzpeek(){b.classList.toggle('hzh')},hznav(){Hz.nav(+b.dataset.d)},
     hztest(){const H=App.hz;beginTest({by:'hifz',from:H.pg,to:H.pg,n:1},[{ayahs:H.ay.slice(0,H.i+1),given:2,title:'ربط حفظ صفحة '+ar(H.pg)}])},

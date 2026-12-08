@@ -1086,7 +1086,7 @@ const Rec={
   stream:null,mr:null,chunks:[],t0:0,paused:0,pt:0,nat:false,warned:false,
   isApp(){return !!window.AndroidSpeech},
   async start(){
-    if(!D.settings.rec)return false;
+    if(!D.settings.rec&&!App.taskRun)return false;
     if(this.isApp()){
       let ok=false;try{ok=AndroidSpeech.recSupported&&AndroidSpeech.recSupported()&&AndroidSpeech.recBegin()}catch(e){}
       if(!ok){this.warnNoRec();return false}
@@ -1698,7 +1698,7 @@ function finishTest(test){
   const rec={id:test.id,date:today(),time:nowTime(),title:test.title,cfg:test.cfg,score:testScore(sum),...sum,
     errPts:D.settings.errPts,dbtPts:D.settings.dbtPts,lt:test.results.reduce((a,r)=>a+(r.lt||0),0),questions:test.results};
   if(test.fx){rec.fx=test.fx;setTimeout(()=>toast(`مراجعة الأخطاء: صلّحت ${ar(test.fx[0])} من ${ar(test.fx[1])}`),900)}
-  if(App.taskRun){const id=App.taskRun;App.taskRun=null;Cloud.rpc('tasmee_task_done',{p_task:id,p_score:rec.score}).then(()=>{Circ.my=null;toast('أُرسلت نتيجة الواجب لمعلّمك ✓')}).catch(()=>{})}
+  if(App.taskRun){const id=App.taskRun;App.taskRun=null;const rks=test.results.map(r=>r.rk).filter(Boolean);Cloud.rpc('tasmee_task_done',{p_task:id,p_score:rec.score}).then(()=>{Circ.my=null;toast('أُرسلت نتيجة الواجب لمعلّمك ✓');return Circ.upload(id,rks)}).catch(()=>{})}
   D.tests.unshift(rec);D.tests=D.tests.slice(0,200);Data.save();
   S=null;App.last={kind:'t',id:rec.id};go('summary');
 }
@@ -1861,21 +1861,64 @@ const Tarteel={
 
 
 
+/* ==================== الختمة الجماعية ==================== */
+const Kh={L:null,
+  async load(){try{this.L=await Cloud.rpc('tasmee_kh_my')}catch(e){this.L={err:1}}if(route()==='circles')render()},
+  view(){const L=this.L;if(!L){this.load();return ''}
+    const K=Array.isArray(L)?L:[];
+    return `<h2 style="margin-top:22px">📖 الختمة الجماعية</h2><p class="mute small">اختموا القرآن سوا: كل واحد ياخذ جزء أو أكثر، ويعلّم عليه لما يخلّصه.</p>
+    ${L.err?'<div class="card empty">الختمة تحتاج تحديث قاعدة البيانات من المطوّر</div>':''}
+    ${K.map(k=>{const P=k.parts||[],dn=P.filter(x=>x.done).length;return `<div class="card stack" style="margin-bottom:12px"><div class="row"><div class="grow"><b>${esc(k.name)}</b><div class="mute small">${ar(dn)} من ٣٠ جزءاً · الرمز <b dir="ltr">${esc(k.code)}</b></div></div><button class="btn" data-act="khshare" data-code="${esc(k.code)}" data-n="${esc(k.name)}">📤</button>${k.own?`<button class="btn" data-act="khdel" data-id="${k.id}">حذف</button>`:''}</div>
+      <div style="height:8px;border-radius:6px;background:var(--line,#e3e9e5);overflow:hidden"><i style="display:block;height:100%;width:${dn/30*100}%;background:#3fb489"></i></div>
+      <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px">${Array.from({length:30},(_,i)=>{const x=P.find(p=>p.juz===i+1);const st=!x?'':x.done?'background:#3fb489;color:#fff;border-color:#3fb489':x.mine?'background:#f2b544;color:#1d2a24;border-color:#f2b544':'background:#e7eeea;color:#5b6b65';
+        return `<button class="btn" style="padding:8px 0;${st}" data-act="khj" data-id="${k.id}" data-j="${i+1}" data-s="${!x?'free':x.mine?(x.done?'mydone':'mine'):'taken'}" data-w="${x?esc(x.who):''}">${ar(i+1)}</button>`}).join('')}</div>
+      <div class="mute small">اضغط جزء فاضي لتاخذه · الأصفر لك · الأخضر خلص</div></div>`}).join('')}
+    <div class="card stack"><div class="row"><input id="khCode" placeholder="رمز الختمة" dir="ltr" style="text-transform:uppercase" class="grow"><button class="btn p" data-act="khjoin">انضمام</button></div>
+      <div class="row"><input id="khName" placeholder="اسم الختمة، مثلاً ختمة رمضان" class="grow"><button class="btn p" data-act="khnew">ختمة جديدة</button></div></div>`},
+  async act(a,b){const R=(f,x)=>Cloud.rpc(f,x);
+    try{
+      if(a==='khnew'){const n=($('#khName').value||'').trim();if(n.length<2){toast('اكتب اسم الختمة');return}await R('tasmee_kh_create',{p_name:n});toast('أُنشئت الختمة، أرسل رمزها لأصحابك');return this.load()}
+      if(a==='khjoin'){const c=($('#khCode').value||'').trim();if(c.length<4){toast('اكتب رمز الختمة');return}const r=await R('tasmee_kh_join',{p_code:c});toast(r&&r.ok?'انضممت إلى '+r.name:'الرمز غير صحيح');return this.load()}
+      if(a==='khshare'){const t=`شاركني في «${b.dataset.n}» على تطبيق «تسميع» 📖\nرمز الختمة: ${b.dataset.code}\n\nحمّل التطبيق: https://tasmeeapp.github.io\nثم من «الحلقات» ← الختمة الجماعية اكتب الرمز`;if(window.AndroidSpeech&&AndroidSpeech.share)AndroidSpeech.share(t);else if(navigator.share)navigator.share({text:t}).catch(()=>{});else copyTxt(t);return}
+      if(a==='khdel'){if(App.khd!==b.dataset.id){App.khd=b.dataset.id;toast('اضغط «حذف» مرة أخرى للتأكيد');return}await R('tasmee_kh_delete',{p_id:b.dataset.id});return this.load()}
+      if(a==='khj'){const id=b.dataset.id,j=+b.dataset.j,s=b.dataset.s;
+        if(s==='taken'){toast('الجزء '+ar(j)+' مع '+b.dataset.w);return}
+        if(s==='free'){await R('tasmee_kh_take',{p_id:id,p_juz:j});toast('أخذت الجزء '+ar(j)+'، اضغطه مرة ثانية لما تخلّصه');return this.load()}
+        if(s==='mine'){openSheet(`<h3>الجزء ${ar(j)}</h3><button class="btn p w" data-act="khdone" data-id="${id}" data-j="${j}" data-d="1">✓ ختمت الجزء</button><button class="btn w" style="margin-top:8px" data-act="khfree" data-id="${id}" data-j="${j}">تركه لغيري</button>`);return}
+        if(s==='mydone'){await R('tasmee_kh_done',{p_id:id,p_juz:j,p_done:false});return this.load()}}
+      if(a==='khdone'){closeSheet();await R('tasmee_kh_done',{p_id:b.dataset.id,p_juz:+b.dataset.j,p_done:true});toast('تقبّل الله منك 🤍');return this.load()}
+      if(a==='khfree'){closeSheet();await R('tasmee_kh_free',{p_id:b.dataset.id,p_juz:+b.dataset.j});return this.load()}
+    }catch(e){toast(/relation|function|schema/.test(String(e&&e.message||e))?'الختمة تحتاج تحديث قاعدة البيانات من المطوّر':'تعذّر الاتصال، حاول مرة أخرى')}}
+};
+
 /* ==================== الحلقات: وضع المعلّم والطالب ==================== */
 const Circ={
   my:null,rep:{},cur:null,
+  // تسجيل تسميع الواجب يُرفع ليسمعه المعلّم (مقاطع الأسئلة)
+  async upload(task,rks){try{const tk=await Cloud.token(),u=Cloud.sess&&Cloud.sess.user;if(!tk||!u||!rks.length)return;let i=0;
+    for(const rk of rks.slice(0,10)){const v=await IDB.get(rk);const b=v&&v.blob;if(!b||b.size>4e6)continue;i++;const ext=/webm/.test(b.type)?'webm':/mp4|aac/.test(b.type)?'m4a':'wav';
+      await fetch(SB.url+'/storage/v1/object/tasmee-rec/'+u.id+'/'+task+'/'+i+'.'+ext,{method:'POST',headers:{apikey:SB.key,Authorization:'Bearer '+tk,'x-upsert':'true','Content-Type':b.type||'audio/wav'},body:b})}
+    if(i)toast('وصل تسجيل تسميعك لمعلّمك 🎧')}catch(e){}},
+  async listen(stu,task,name){openSheet('<h3>🎧 '+esc(name)+'</h3><div class="loading" id="lsn">جاري تحميل التسجيل…</div>');
+    try{const tk=await Cloud.token(),H={apikey:SB.key,Authorization:'Bearer '+tk};
+      const L=await fetch(SB.url+'/storage/v1/object/list/tasmee-rec',{method:'POST',headers:{...H,'Content-Type':'application/json'},body:JSON.stringify({prefix:stu+'/'+task+'/',limit:20,sortBy:{column:'name',order:'asc'}})}).then(r=>r.json());
+      const box=$('#lsn');if(!box)return;if(!Array.isArray(L)||!L.length){box.className='card empty';box.textContent='لا يوجد تسجيل لهذا الواجب (ربما سمّع من نسخة قديمة أو بدون إنترنت)';return}
+      let h='';for(const f of L){const b=await fetch(SB.url+'/storage/v1/object/authenticated/tasmee-rec/'+stu+'/'+task+'/'+f.name,{headers:H}).then(r=>r.ok?r.blob():null);if(b)h+=`<div class="card stack" style="margin-bottom:8px"><span class="mute small">المقطع ${ar(parseInt(f.name))}</span><audio controls preload="metadata" src="${URL.createObjectURL(b)}" style="width:100%"></audio></div>`}
+      box.className='';box.innerHTML=h||'تعذّر تحميل التسجيل'}catch(e){const x=$('#lsn');if(x)x.textContent='تعذّر التحميل، تأكد من الإنترنت'}},
   async load(){try{this.my=await Cloud.rpc('tasmee_my_circles')}catch(e){this.my=this.my||{err:1}}if(route()==='circles')render()},
   view(){const M=this.my;if(!M){this.load();return '<div class="loading">جاري تحميل حلقاتك…</div>'}
     if(M.err)return `<h2>🕌 الحلقات</h2><div class="card empty">تعذّر التحميل. تأكد من الإنترنت <button class="btn" data-act="crl">إعادة المحاولة</button></div>`;
     if(this.cur)return this.teachView();
     const T=M.teach||[],L=M.learn||[];
     return `<h2>🕌 الحلقات</h2><p class="mute small">للمعلّم: أنشئ حلقة وشارك رمزها مع طلابك، وتابع نشاطهم وكلّفهم بواجبات. للطالب: انضم برمز الحلقة من معلّمك.</p>
-      ${L.map(c=>`<div class="card stack" style="margin-bottom:12px"><div class="row"><div class="grow"><b>📘 ${esc(c.name)}</b><div class="mute small">المعلّم: ${esc(c.teacher)}</div></div><button class="btn" data-act="crleave" data-id="${c.id}">مغادرة</button></div>
+      ${L.map(c=>`<div class="card stack" style="margin-bottom:12px"><div class="row"><div class="grow"><b>📘 ${esc(c.name)}</b><div class="mute small">${c.name.startsWith('👪')?'ولي الأمر':'المعلّم'}: ${esc(c.teacher)}</div></div><button class="btn" data-act="crleave" data-id="${c.id}">مغادرة</button></div>
         ${(c.tasks||[]).length?`<ul class="list">${c.tasks.map(t=>`<li><div class="grow"><div class="t">${esc(t.title)}</div><div class="mute small">الصفحات ${ar(t.f)}${t.t!==t.f?'–'+ar(t.t):''}${t.due?' · قبل '+esc(fmtDate(t.due)):''}</div></div>
           ${t.done?`<span class="tag">✓ ${t.score!=null?ar(t.score)+'٪':'تم'}</span>`:''}<button class="btn${t.done?'':' p'}" data-act="crtask" data-id="${t.id}" data-f="${t.f}" data-t="${t.t}">${t.done?'أعد':'ابدأ'}</button></li>`).join('')}</ul>`:'<div class="mute small">لا واجبات حالياً</div>'}</div>`).join('')}
       ${T.map(c=>`<div class="card row" style="margin-bottom:12px;align-items:center"><div class="grow"><b>👨‍🏫 ${esc(c.name)}</b><div class="mute small">${ar(c.n)} طالب · الرمز <b dir="ltr">${esc(c.code)}</b></div></div><button class="btn p" data-act="cropen" data-id="${c.id}">إدارة</button></div>`).join('')}
       <div class="card stack"><b>انضم إلى حلقة</b><div class="row"><input id="crCode" placeholder="رمز الحلقة من معلّمك" dir="ltr" style="text-transform:uppercase" class="grow"><button class="btn p" data-act="crjoin">انضمام</button></div></div>
-      <div class="card stack" style="margin-top:12px"><b>أنا معلّم: أنشئ حلقة</b><div class="row"><input id="crName" placeholder="اسم الحلقة، مثلاً حلقة الفجر" class="grow"><button class="btn p" data-act="crnew">إنشاء</button></div></div>`},
+      <div class="card stack" style="margin-top:12px"><b>أنا معلّم: أنشئ حلقة</b><div class="row"><input id="crName" placeholder="اسم الحلقة، مثلاً حلقة الفجر" class="grow"><button class="btn p" data-act="crnew">إنشاء</button></div></div>
+      <div class="card stack" style="margin-top:12px"><b>👪 أنا ولي أمر: تابع أبنائي</b><div class="mute small">أنشئ حساب العائلة، وأرسل الرمز لأبنائك. تشوف نشاطهم كل أسبوع وتكلّفهم بواجبات وتسمع تسميعهم.</div><div class="row"><input id="crFam" placeholder="اسم العائلة، مثلاً عائلة الحسين" class="grow"><button class="btn p" data-act="crfam">إنشاء</button></div></div>
+      ${Kh.view()}`},
   teachView(){const c=(this.my.teach||[]).find(x=>x.id===this.cur);if(!c){this.cur=null;return this.view()}
     const R=this.rep[c.id];if(!R){Cloud.rpc('tasmee_circle_report',{p_id:c.id}).then(r=>{this.rep[c.id]=r;render()}).catch(()=>{this.rep[c.id]={err:1};render()})}
     const st=R&&!R.err?R.students:[],tk=R&&!R.err?R.tasks:[],nm={};st.forEach(x=>nm[x.id]=x.name);
@@ -1883,19 +1926,21 @@ const Circ={
     return `<div class="row"><button class="btn" data-act="crback">→ رجوع</button><h2 class="grow" style="margin:0 8px">👨‍🏫 ${esc(c.name)}</h2></div>
       <div class="card stack" style="margin-top:10px;text-align:center"><span class="mute small">رمز الحلقة، شاركه مع طلابك</span><b style="font-size:34px;letter-spacing:6px" dir="ltr">${esc(c.code)}</b>
         <button class="btn p w" data-act="crshare" data-code="${esc(c.code)}" data-n="${esc(c.name)}">📤 أرسل الرمز للطلاب</button></div>
-      <h3>الطلاب (آخر ٧ أيام)</h3>${!R?'<div class="loading">جاري التحميل…</div>':R.err?'<div class="card empty">تعذّر تحميل التقرير</div>':st.length?`<ul class="list card">${st.map(x=>`<li><div class="grow"><div class="t">${esc(x.name)}</div>
+      <h3>${c.name.startsWith('👪')?'الأبناء':'الطلاب'} (آخر ٧ أيام)</h3>${!R?'<div class="loading">جاري التحميل…</div>':R.err?'<div class="card empty">تعذّر تحميل التقرير</div>':st.length?`<ul class="list card">${st.map(x=>`<li><div class="grow"><div class="t">${esc(x.name)}</div>
         <div class="mute small">${ago(x.last)} · ${ar(x.days)}/٧ أيام · ${ar(x.pages)} صفحة · ${ar(x.errors)} خطأ${x.tests?' · اختبارات '+ar(x.tavg)+'٪':''}</div></div>
         <span class="tag${x.days>=5?'':x.days>=2?' y':' r'}">${x.days>=5?'ممتاز':x.days>=2?'متوسط':'ضعيف'}</span><button class="btn" data-act="crkick" data-id="${x.id}" data-c="${c.id}" title="إزالة">✕</button></li>`).join('')}</ul>`:'<div class="card empty">لا طلاب بعد. أرسل لهم الرمز</div>'}
       <h3>الواجبات</h3><div class="card stack"><input id="tkT" placeholder="عنوان الواجب، مثلاً مراجعة سورة الملك">
         <div class="row"><label class="f grow">من صفحة<input id="tkF" type="number" min="1" max="604"></label><label class="f grow">إلى صفحة<input id="tkTo" type="number" min="1" max="604"></label><label class="f grow">آخر موعد<input id="tkD" type="date"></label></div>
         <button class="btn p w" data-act="tkadd" data-c="${c.id}">أضف الواجب</button></div>
       ${tk.length?`<ul class="list card" style="margin-top:10px">${tk.map(t=>{const d=t.done||[];return `<li><div class="grow"><div class="t">${esc(t.title)}</div><div class="mute small">الصفحات ${ar(t.f)}${t.t!==t.f?'–'+ar(t.t):''}${t.due?' · قبل '+esc(fmtDate(t.due)):''} · أنجزه ${ar(d.length)} من ${ar(st.length)}</div>
-        ${d.length?`<div class="small">${d.map(x=>esc(nm[x.id]||'طالب')+(x.score!=null?' ('+ar(x.score)+'٪)':'')).join('، ')}</div>`:''}</div><button class="btn" data-act="tkdel" data-id="${t.id}" data-c="${c.id}">حذف</button></li>`}).join('')}</ul>`:''}
+        ${d.length?`<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${d.map(x=>`<button class="btn" data-act="crlisten" data-s="${x.id}" data-t="${t.id}" data-n="${esc(nm[x.id]||'طالب')}">🎧 ${esc(nm[x.id]||'طالب')}${x.score!=null?' · '+ar(x.score)+'٪':''}</button>`).join('')}</div>`:''}</div><button class="btn" data-act="tkdel" data-id="${t.id}" data-c="${c.id}">حذف</button></li>`}).join('')}</ul>`:''}
       <button class="btn d w" data-act="crdel" data-id="${c.id}" style="margin-top:16px">حذف الحلقة</button>`},
   async act(a,b){const R=x=>Cloud.rpc(x[0],x[1]);
     try{
-      if(a==='crl'){this.my=null;render();return}
+      if(a==='crl'){this.my=null;Kh.L=null;render();return}
       if(a==='crnew'){const n=($('#crName').value||'').trim();if(n.length<2){toast('اكتب اسم الحلقة');return}const r=await R(['tasmee_circle_create',{p_name:n}]);await this.load();this.cur=r.id;render();return}
+      if(a==='crfam'){const n=($('#crFam').value||'').trim();if(n.length<2){toast('اكتب اسم العائلة');return}const r=await R(['tasmee_circle_create',{p_name:'👪 '+n}]);await this.load();this.cur=r.id;render();return}
+      if(a==='crlisten'){this.listen(b.dataset.s,b.dataset.t,b.dataset.n);return}
       if(a==='crjoin'){const c=($('#crCode').value||'').trim();if(c.length<4){toast('اكتب رمز الحلقة');return}const r=await R(['tasmee_circle_join',{p_code:c}]);
         if(!r.ok){toast(r.own?'هذه حلقتك أنت':'الرمز غير صحيح');return}toast('انضممت إلى '+r.name+' عند '+r.teacher);this.load();return}
       if(a==='cropen'){this.cur=b.dataset.id;delete this.rep[this.cur];render();return}
@@ -2296,7 +2341,7 @@ const TF={
 };
 
 /* ==================== تنبيه التحديث ==================== */
-const APP_VER='6.7';
+const APP_VER='6.8';
 const Upd={
   REPO:'tasmeeapp/tasmeeapp.github.io',APK:'https://github.com/tasmeeapp/tasmeeapp.github.io/releases/latest/download/Tasmee.apk',
   cmp(a,b){a=String(a).replace(/^v/i,'').split('.').map(n=>parseInt(n)||0);b=String(b).replace(/^v/i,'').split('.').map(n=>parseInt(n)||0);for(let i=0;i<3;i++)if((a[i]||0)!==(b[i]||0))return (a[i]||0)-(b[i]||0);return 0},
@@ -3087,7 +3132,7 @@ const Feedback={
     catch(e){toast('تعذّر الإرسال، تأكد من الإنترنت');btn.disabled=false}
   }
 };
-const APPV='6.2';
+const APPV='6.8';
 
 /* ==================== التحديات بين الأصدقاء ==================== */
 const Chal={
@@ -3504,7 +3549,7 @@ document.addEventListener('click',e=>{
     nf(){NF.act(b)},
     shareapp(){const t='قال رسول الله ﷺ: «الدالّ على الخير كفاعله»\n\n📖 تطبيق «تسميع» المجاني لمراجعة حفظ القرآن بصوتك، يكشف أخطاءك كلمة بكلمة ويعلّمك التجويد.\n\n⬇️ حمّله من: https://tasmeeapp.github.io';
       if(window.AndroidSpeech&&AndroidSpeech.share)AndroidSpeech.share(t);else if(navigator.share)navigator.share({text:t}).catch(()=>{});else copyTxt(t)},
-    tour(){closeSheet();Tour.start(true)},crl(){Circ.act('crl',b)},crnew(){Circ.act('crnew',b)},crjoin(){Circ.act('crjoin',b)},cropen(){Circ.act('cropen',b)},crback(){Circ.act('crback',b)},crshare(){Circ.act('crshare',b)},crkick(){Circ.act('crkick',b)},crdel(){Circ.act('crdel',b)},crleave(){Circ.act('crleave',b)},tkadd(){Circ.act('tkadd',b)},tkdel(){Circ.act('tkdel',b)},crtask(){Circ.act('crtask',b)},
+    tour(){closeSheet();Tour.start(true)},crl(){Circ.act('crl',b)},crnew(){Circ.act('crnew',b)},crjoin(){Circ.act('crjoin',b)},cropen(){Circ.act('cropen',b)},crback(){Circ.act('crback',b)},crshare(){Circ.act('crshare',b)},crkick(){Circ.act('crkick',b)},crdel(){Circ.act('crdel',b)},crleave(){Circ.act('crleave',b)},tkadd(){Circ.act('tkadd',b)},tkdel(){Circ.act('tkdel',b)},crtask(){Circ.act('crtask',b)},crfam(){Circ.act('crfam',b)},crlisten(){Circ.act('crlisten',b)},khnew(){Kh.act('khnew',b)},khjoin(){Kh.act('khjoin',b)},khshare(){Kh.act('khshare',b)},khdel(){Kh.act('khdel',b)},khj(){Kh.act('khj',b)},khdone(){Kh.act('khdone',b)},khfree(){Kh.act('khfree',b)},
 plan(){Plan.sheet()},plansave(){Plan.save()},plandel(){D.plan=null;Data.save();if(window.AndroidSpeech&&AndroidSpeech.remind)AndroidSpeech.remind(false,20,0,'');Plan.widget();closeSheet();render()},
     wirddone(){Plan.done()},hzstart(){Hz.open(+b.dataset.p)},pgopen(){openPage(+b.dataset.p)},
     hzst(){const H=App.hz;if(App.hzA){App.hzA.pause();App.hzA=null}H.st=+b.dataset.s;H.lv=0;render()},hzplay(){Hz.play()},hzlv(){App.hz.lv=Math.max(0,Math.min(3,App.hz.lv+ +b.dataset.d));render()},

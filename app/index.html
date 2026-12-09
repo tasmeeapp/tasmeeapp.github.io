@@ -2849,8 +2849,8 @@ const Gate={
 };
 const Admin={
   async load(){App.adm={loading:true};
-    try{const [u,g,fb,dl]=await Promise.all([Cloud.rpc('admin_tasmee_users'),Cloud.rpc('tasmee_status'),Cloud.rpc('admin_tasmee_feedback').catch(()=>[]),Cloud.rpc('admin_tasmee_daily').catch(()=>[])]);
-      App.adm={users:u||[],block:!!(g&&g.block_new),fb:fb||[],daily:dl||[]}}
+    try{const [u,g,fb,dl,vs]=await Promise.all([Cloud.rpc('admin_tasmee_users'),Cloud.rpc('tasmee_status'),Cloud.rpc('admin_tasmee_feedback').catch(()=>[]),Cloud.rpc('admin_tasmee_daily').catch(()=>[]),Cloud.rpc('admin_tasmee_visits').catch(()=>null)]);
+      App.adm={users:u||[],block:!!(g&&g.block_new),fb:fb||[],daily:dl||[],visits:vs}}
     catch(e){App.adm={err:'تعذّر تحميل الحسابات، تأكد من الإنترنت'}}if(App.sp==='admin')render()},
   async call(fn,args,ok){try{const r=await Cloud.rpc(fn,args);if(ok)toast(typeof ok==='function'?ok(r):ok);App.admAsk=null;await this.load()}catch(e){toast('تعذّر التنفيذ، تأكد من الإنترنت')}},
   async addAdmin(f,btn){
@@ -2892,6 +2892,14 @@ const Admin={
       <div class="mute small">${esc(fmtDate(String(f.created_at).slice(0,10)))}${f.ver?' · إصدار '+esc(f.ver):''}</div>
       <div class="row" style="margin-top:8px;width:100%">${f.status==='new'?`<button class="btn p f1" data-act="admfbdone" data-id="${f.id}" data-s="done">تمت القراءة</button>`:`<button class="btn f1" data-act="admfbdone" data-id="${f.id}" data-s="new">إرجاعها جديدة</button>`}<button class="btn d f1" data-act="admfbdel" data-id="${f.id}">حذف</button></div></li>`).join('')+'</ul>';
   },
+  // زيارات الموقع (للمدير فقط)
+  visits(){const V=App.adm.visits;if(!Array.isArray(V))return '';const g=k=>V.find(x=>x.page===k)||{},S=g('site'),Dl=g('download'),I=g('iphone'),n=x=>ar(+x||0);
+    return `<h3>🌐 زيارات الموقع</h3><div class="card" style="margin-bottom:12px;overflow-x:auto"><table style="width:100%;border-collapse:collapse;text-align:center;font-size:14px">
+      <tr class="mute"><th></th><th>اليوم</th><th>آخر ٧ أيام</th><th>الكل</th></tr>
+      <tr><td style="text-align:right">زوار</td><td><b>${n(S.today_uniq)}</b></td><td><b>${n(S.week_uniq)}</b></td><td><b>${n(S.total_uniq)}</b></td></tr>
+      <tr><td style="text-align:right">مشاهدات</td><td>${n(S.today_views)}</td><td>${n(S.week_views)}</td><td>${n(S.total_views)}</td></tr>
+      <tr><td style="text-align:right">تحميل أندرويد</td><td>${n(Dl.today_views)}</td><td>${n(Dl.week_views)}</td><td>${n(Dl.total_views)}</td></tr>
+      <tr><td style="text-align:right">فتح نسخة الآيفون</td><td>${n(I.today_views)}</td><td>${n(I.week_views)}</td><td>${n(I.total_views)}</td></tr></table></div>`},
   duaForm(){const d=(App.adm.daily||[]).find(x=>x.kind==='dua')||{};
     return `<h3>🤲 دعاء ختم القرآن</h3><div class="card stack"><textarea id="admDua" rows="10" maxlength="1500" placeholder="اكتب دعاء ختم القرآن هنا… واتركه فارغاً لاستخدام الدعاء الافتراضي" style="line-height:1.9">${esc(d.body||'')}</textarea>
       <p class="small mute" style="margin:0">يظهر لكل المستخدمين لما يضغطون «دعاء ختم القرآن» أو يختمون القرآن.${d.updated_at?' آخر تعديل: '+esc(fmtDate(String(d.updated_at).slice(0,10))):''}</p>
@@ -2942,7 +2950,7 @@ const Admin={
       <div class="card kpi"><b>${ar(users.filter(u=>dj(u)>=wk).length)}</b><span>جديد هذا الأسبوع</span></div>
       <div class="card kpi g"><b>${ar(readToday.length)}</b><span>قرأوا اليوم</span></div>
       <div class="card kpi"><b>${ar(hasanat(ltToday))}</b><span>حسنات الجميع اليوم</span></div>
-      <div class="card kpi r"><b>${ar(U.filter(u=>u.banned&&!u.deleted).length)}</b><span>محظور</span></div></div>`;
+      <div class="card kpi r"><b>${ar(U.filter(u=>u.banned&&!u.deleted).length)}</b><span>محظور</span></div></div>${this.visits()}`;
     let body;
     if(T==='fb')body=this.fb();
     else if(T==='day')body=this.dailyForm('msg')+this.dailyForm('ad')+this.duaForm();

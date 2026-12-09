@@ -255,5 +255,6 @@ footer a{color:var(--mute)}
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.15});
 document.querySelectorAll('.fx').forEach(el=>io.observe(el));
 </script>
+<script>/* عدّاد الزيارات (يراه المدير فقط من لوحة التطبيق) */(function(){var U='https://vofbkiyxmhfzxbxzaihs.supabase.co/rest/v1/rpc/tasmee_visit',K='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZvZmJraXl4bWhmenhieHphaWhzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4NjU3MTMsImV4cCI6MjExMTQ0MTcxM30.cwG2hl3Y59_3dKInBEyjLF1z65CosOZvO-PYbpTS6hk';function hit(p){var n=false;try{var k='tq_v_'+p,d=new Date().toISOString().slice(0,10);n=localStorage.getItem(k)!==d;localStorage.setItem(k,d)}catch(e){}try{fetch(U,{method:'POST',keepalive:true,headers:{apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json'},body:JSON.stringify({p_page:p,p_new:n})}).catch(function(){})}catch(e){}}hit('site');document.addEventListener('click',function(e){var a=e.target&&e.target.closest&&e.target.closest('a');if(!a)return;var h=a.getAttribute('href')||'';if(/\.apk|releases\/.*download/i.test(h))hit('download');else if(/^\.?\/?app\/?/.test(h)||/github\.io\/app/.test(h))hit('iphone')},true)})();</script>
 </body>
 </html>

@@ -9,7 +9,7 @@
   document.addEventListener('click', function(e){
     var a = e.target.closest && e.target.closest('a');
     if (!a) return;
-    var h = a.getAttribute('href') || '';
+    var h = a.getAttribute('href') || ''; if (h.charAt(0) === '#') return;
     if (/\.apk|play\.google|apps\.apple|download|app\//i.test(h) || /حمّ?ل|تحميل/.test(a.textContent)) {
       gtag('event', 'app_download_click', {link_url: a.href, link_text: (a.textContent||'').trim().slice(0,60)});
     }

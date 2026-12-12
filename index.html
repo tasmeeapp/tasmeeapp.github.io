@@ -1,6 +1,20 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
+<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-P52C2S7Z"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  document.addEventListener('click', function(e){
+    var a = e.target.closest && e.target.closest('a');
+    if (!a) return;
+    var h = a.getAttribute('href') || '';
+    if (/\.apk|play\.google|apps\.apple|download|app\//i.test(h) || /حمّ?ل|تحميل/.test(a.textContent)) {
+      gtag('event', 'app_download_click', {link_url: a.href, link_text: (a.textContent||'').trim().slice(0,60)});
+    }
+  }, true);
+</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>تسميع — سمّع حفظك من القرآن بصوتك | تطبيق مجاني لأندرويد والآيفون</title>
